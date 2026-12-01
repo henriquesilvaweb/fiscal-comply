@@ -45,17 +45,17 @@ jobs:
       - name: Criar bancos oficiais
         run: |
           mkdir -p regular/calculadora/db simples/calculadora/db
-          chmod +x regular/mvnw simples/mvnw
+          mvn -version
           cp -R regular/flyway simples/flyway
-          (cd regular && ./mvnw flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors)
-          (cd simples && ./mvnw flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors)
+          (cd regular && mvn flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors)
+          (cd simples && mvn flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors)
           test -s regular/calculadora/db/calculadora-pro.db
           test -s simples/calculadora/db/calculadora-pro.db
 
       - name: Iniciar motor do regime regular
         run: |
           pushd regular
-          nohup ./mvnw spring-boot:run -Dspring-boot.run.profiles=offline --batch-mode > api-regular.log 2>&1 &
+          nohup mvn spring-boot:run -Dspring-boot.run.profiles=offline --batch-mode > api-regular.log 2>&1 &
           popd
           for i in $(seq 1 90); do
             if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8080/api/swagger-ui.html 2>/dev/null; then
@@ -70,7 +70,7 @@ jobs:
       - name: Iniciar motor do Simples Nacional
         run: |
           pushd simples
-          nohup ./mvnw spring-boot:run -Dspring-boot.run.profiles=offline --batch-mode > api-simples.log 2>&1 &
+          nohup mvn spring-boot:run -Dspring-boot.run.profiles=offline --batch-mode > api-simples.log 2>&1 &
           popd
           for i in $(seq 1 90); do
             status=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/api/versao 2>/dev/null || true)
