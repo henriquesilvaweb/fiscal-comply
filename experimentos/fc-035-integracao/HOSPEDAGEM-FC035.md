@@ -34,3 +34,13 @@ Permitir que dona Ana teste operações próprias, com resultados calculados pel
 A execução https://github.com/henriquesilvaweb/fiscal-comply/actions/runs/46752982710 terminou com sucesso: 8 testes de contratos/gateway e 4 integrações reais, zero falhas, motores com HTTP 200. Medição após iniciar simultaneamente os dois motores via Maven: **RSS somada máxima de processos Java/Maven = 2500,8 MiB** (3 amostras), API regular: 21 ms, Simples: 5 ms, latências já com serviços aquecidos no runner. Memória disponível no runner: 12.622,9 MiB. Esse valor de RSS soma processos e pode contar bibliotecas/páginas compartilhadas duas vezes; inclui processos Maven e NÃO equivale à necessidade mínima de memória de duas aplicações Java otimizadas rodando via JAR. Portanto 512 MiB segue **não validado**. A prévia Netlify segue só demonstrativa, pois nenhum servidor Java público foi provisionado.
 
 Próximo experimento exigido antes de escolher um plano gratuito: compilar JARs em CI, executar motores sem processos Maven e impor limite real de 512 MiB no container, com duas requisições de exemplo; executar também o gateway ou reservar memória suficiente para ele e medir tempos de inicialização/cold start. Não considerar resultados desse teste já obtidos.
+
+## Teste de restrição real de 512 MiB concluído em 01/12/2026
+
+Execução: https://github.com/henriquesilvaweb/fiscal-comply/actions/runs/46753357670
+
+Os dois motores foram compilados como JARs, instalados em imagem Java 25 JRE, com heap máximo de 144 MiB por processo, limite de contêiner **512 MiB e 0,5 CPU**. Resultado: **NÃO PASSOU**. O Docker registrou `OOMKilled=true`, `container=exited`, sem resposta dos endpoints (regular_http=000, simples_http=000). Isso confirma que **esta configuração de duas JVMs não cabe no plano gratuito de 512 MiB**, mesmo sem wrappers Maven. Não prova que absolutamente nenhuma arquitetura otimizada caberia em 512 MiB; apenas reprova a arquitetura testada.
+
+**Cuidado com status GitHub Actions: o workflow ficou verde porque a etapa de avaliação registra o resultado e sai com código 0, mesmo que a compatibilidade falhe. O resultado técnico da prova de memória é REPROVADO.** Não citar "sucesso" como aprovação de hospedagem. Evidência anexada no workflow com ID de artefato 15543881960.
+
+Decisão técnica: não publicar a API Java no Render/Koyeb Free com as duas aplicações nesta configuração; não conectar a prévia Netlify a um backend que cai por falta de memória. Próximo passo viável: estudar plano com memória adicional ou otimizar arquitetura/rodar um regime por instância, medir novamente com limite real, aprovar qualquer contratação antes de prosseguir. A prévia de exemplos continua sem cálculo livre, e isto deve ser comunicado com transparência à dona Ana.
