@@ -1,0 +1,93 @@
+name: FC-035 | Teste de limite gratuito de 512MiB
+on:
+  push:
+    branches:
+      - prototype/fc-030-rtc-laboratorio
+    paths:
+      - '.github/workflows/fc035-memory-512.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  memory-limited:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - name: Baixar código oficial regime regular
+        uses: actions/checkout@v4
+        with:
+          repository: ReceitaFederal/calculadora-rtc-regime-regular
+          path: regular
+          persist-credentials: false
+      - name: Baixar código oficial Simples
+        uses: actions/checkout@v4
+        with:
+          repository: ReceitaFederal/calculadora-rtc-simples-nacional
+          path: simples
+          persist-credentials: false
+      - name: Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Preparar bases e pacotes jar sem teste
+        run: |
+          mkdir -p regular/calculadora/db simples/calculadora/db
+          cp -R regular/flyway simples/flyway
+          (cd regular && mvn -B -q flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf && mvn -B -q package -DskipTests)
+          (cd simples && mvn -B -q flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf && mvn -B -q package -DskipTests)
+          mkdir -p bench/regular/calculadora/db bench/simples/calculadora/db
+          cp regular/calculadora/db/calculadora-pro.db bench/regular/calculadora/db/
+          cp simples/calculadora/db/calculadora-pro.db bench/simples/calculadora/db/
+          find regular/target -maxdepth 1 -name '*.jar' ! -name '*.original' | head -1 | xargs -I{} cp {} bench/regular/app.jar
+          find simples/target -maxdepth 1 -name '*.jar' ! -name '*.original' | head -1 | xargs -I{} cp {} bench/simples/app.jar
+          test -s bench/regular/app.jar
+          test -s bench/simples/app.jar
+      - name: Criar container 512MiB com os dois motores
+        run: |
+          cat > bench/Dockerfile <<'EOF'
+          FROM eclipse-temurin:25-jre
+          WORKDIR /app
+          COPY regular /app/regular
+          COPY simples /app/simples
+          COPY start.sh /app/start.sh
+          RUN chmod +x /app/start.sh
+          EXPOSE 8080 8082
+          CMD ["/app/start.sh"]
+          EOF
+          cat > bench/start.sh <<'EOF'
+          #!/bin/sh
+          cd /app/regular
+          java -Xms32m -Xmx144m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:ActiveProcessorCount=1 -Dspring.profiles.active=offline -jar app.jar > /tmp/regular.log 2>&1 &
+          cd /app/simples
+          java -Xms32m -Xmx144m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:ActiveProcessorCount=1 -Dspring.profiles.active=offline -jar app.jar > /tmp/simples.log 2>&1 &
+          wait
+          EOF
+          docker build --quiet -t fc035-test-512 ./bench
+          docker run -d --name fc035-512 --memory=512m --memory-swap=512m --cpus=0.5 -p 8080:8080 -p 8082:8082 fc035-test-512
+      - name: Conferir se cabe no limite, sem usar dados reais
+        run: |
+          set +e
+          reg=0; sim=0
+          for i in $(seq 1 60); do
+            reg=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/swagger-ui.html 2>/dev/null)
+            sim=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/api/versao 2>/dev/null)
+            if [[ "$reg" =~ ^(200|301|302|307|308)$ ]] && [ "$sim" = 200 ]; then break; fi
+            sleep 2
+          done
+          docker inspect --format 'container={{.State.Status}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' fc035-512 > fc035-memory-test.txt
+          docker stats --no-stream --format 'mem={{.MemUsage}} cpu={{.CPUPerc}}' fc035-512 >> fc035-memory-test.txt
+          printf 'regular_http=%s\nsimples_http=%s\n' "$reg" "$sim" >> fc035-memory-test.txt
+          cat fc035-memory-test.txt
+          echo 'Este teste simula 512MiB RAM, 0.5CPU e não prova segurança de produção nem estabilidade prolongada.' >> fc035-memory-test.txt
+          exit 0
+      - name: Registrar evidências sem dados de cliente
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fc035-memory-512-evidence
+          path: fc035-memory-test.txt
+          if-no-files-found: warn
+          retention-days: 7
