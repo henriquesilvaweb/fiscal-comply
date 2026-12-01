@@ -88,6 +88,11 @@ jobs:
         working-directory: site/experimentos/fc-035-integracao
         run: node --test e2e.test.mjs
 
+      - name: Medir consumo e tempo de resposta sem dados de clientes
+        if: always()
+        working-directory: site/experimentos/fc-035-integracao
+        run: python3 measure-resources.py
+
       - name: Guardar logs do laboratório
         if: always()
         uses: actions/upload-artifact@v4
@@ -96,5 +101,6 @@ jobs:
           path: |
             regular/api-regular.log
             simples/api-simples.log
+            site/experimentos/fc-035-integracao/fc035-resource-report.json
           if-no-files-found: warn
           retention-days: 7
