@@ -29,3 +29,8 @@ Permitir que dona Ana teste operações próprias, com resultados calculados pel
 6. Somente então contratar ou conectar serviço externo e publicar novos cálculos na prévia.
 
 **Status atual:** etapa 1 e 2 em revalidação. A prévia pública continua em modo demonstrativo. Zero custos adicionais autorizados.
+
+## Medição real de 01/12/2026
+A execução https://github.com/henriquesilvaweb/fiscal-comply/actions/runs/46752982710 terminou com sucesso: 8 testes de contratos/gateway e 4 integrações reais, zero falhas, motores com HTTP 200. Medição após iniciar simultaneamente os dois motores via Maven: **RSS somada máxima de processos Java/Maven = 2500,8 MiB** (3 amostras), API regular: 21 ms, Simples: 5 ms, latências já com serviços aquecidos no runner. Memória disponível no runner: 12.622,9 MiB. Esse valor de RSS soma processos e pode contar bibliotecas/páginas compartilhadas duas vezes; inclui processos Maven e NÃO equivale à necessidade mínima de memória de duas aplicações Java otimizadas rodando via JAR. Portanto 512 MiB segue **não validado**. A prévia Netlify segue só demonstrativa, pois nenhum servidor Java público foi provisionado.
+
+Próximo experimento exigido antes de escolher um plano gratuito: compilar JARs em CI, executar motores sem processos Maven e impor limite real de 512 MiB no container, com duas requisições de exemplo; executar também o gateway ou reservar memória suficiente para ele e medir tempos de inicialização/cold start. Não considerar resultados desse teste já obtidos.
