@@ -1,0 +1,31 @@
+# FC-035 | Plano de hospedagem e decisão técnica
+
+Atualizado em 01/12/2026. **Nenhuma hospedagem de cálculo em produção foi contratada ou ativada.**
+
+## Objetivo
+Permitir que dona Ana teste operações próprias, com resultados calculados pelos motores de código aberto da Receita Federal. A Netlify hoje oferece apenas prévia estática, com exemplos; não executa os motores Java. Não apresentar dados inventados como resultados.
+
+## Infraestrutura real
+- Motor de regime regular: Java 25, SQLite local, API privada na porta 8080.
+- Motor do Simples Nacional: Java 25, SQLite local, API privada na porta 8082.
+- Gateway: Node.js, acesso controlado, HTTPS, limite de requisições, validação e logs sem payload; o gateway existente é para *localhost* e não é adequado para exposição direta.
+- Interface: permanece na Netlify, idealmente em endereço de testes protegido até homologação.
+- Atualizar periodicamente a versão do código, tabelas legais e evidências, sempre rodando casos oficiais novamente.
+
+## Opções gratuitas estudadas
+1. **Render Free** (https://render.com/docs/free): 512 MiB, cota compartilhada de horas e desligamento por inatividade. O serviço é experimental, não apropriado para garantir disponibilidade. Uma única instância teria de comportar os dois motores ou seriam necessárias duas instâncias/cotas.
+2. **Koyeb Free** (https://www.koyeb.com/docs/faqs/pricing): uma instância de 512 MiB, 0,1 vCPU e 2 GiB SSD. Serviço suspende após inatividade, pode exigir cartão de crédito para cadastro. Não se assume autorização para cadastrá-lo.
+3. **GitHub Actions**: suficiente para executar cálculos de teste por CI, mas os serviços encerram ao terminar o job. Não é API de uso contínuo nem deve ser usado como endpoint público.
+4. **Netlify Functions**: Node/Go; não substituem os motores Java do projeto oficial. Servem somente como possível proxy para um serviço Java autorizado e seguro.
+
+**Não afirmar que 512 MiB são suficientes.** Medição adicionada em `experimentos/fc-035-integracao/measure-resources.py` e à execução de CI em `.github/workflows/fc035-e2e.yml`. Essa coleta mede RSS em runner maior, portanto o resultado não certifica que o container sobreviverá ao limite de 512 MiB. Antes de hospedagem, exigir um teste com limite real de memória.
+
+## Critérios de avanço
+1. Revalidar testes oficiais Java 25 com a revisão atual do repositório, usando Maven instalado no runner quando o Maven Wrapper não estiver completo.
+2. Medir memória, CPU, tempo de resposta e tempo de inicialização dos dois motores simultâneos.
+3. Testar o cenário real sob teto de 512 MiB ou concluir que a oferta gratuita não comporta o serviço.
+4. Desenvolver proxy seguro e configurar controle de acesso sem exposição de dados de contribuintes.
+5. Testar com casos fictícios e revisão contábil de Ana e José Carlos.
+6. Somente então contratar ou conectar serviço externo e publicar novos cálculos na prévia.
+
+**Status atual:** etapa 1 e 2 em revalidação. A prévia pública continua em modo demonstrativo. Zero custos adicionais autorizados.
