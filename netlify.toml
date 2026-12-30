@@ -1,0 +1,5 @@
+# Publica apenas os arquivos listados em scripts/public-files.json.
+# docs/, README.md e rascunhos de marca ficam fora do site.
+[build]
+  command = "node scripts/build-public.mjs"
+  publish = "dist"
